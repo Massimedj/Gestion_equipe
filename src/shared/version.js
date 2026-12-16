@@ -7,7 +7,7 @@
 // ========================================================================
 
 export const VERSION_MAJEUR = 1;
-export const VERSION_MINEUR = 32;
+export const VERSION_MINEUR = 33;
 export const VERSION_CORRECTIF = 0;
 
 export const VERSION = `${VERSION_MAJEUR}.${VERSION_MINEUR}.${VERSION_CORRECTIF}`;
