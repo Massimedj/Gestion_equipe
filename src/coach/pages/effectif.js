@@ -470,9 +470,9 @@ function renderPlayerList() {
                  <div class="text-left sm:text-right w-full sm:w-auto">
                     <p class="text-sm font-medium text-gray-700">${positionsText}</p>
                  </div>
-                <div class="flex gap-2 self-end sm:self-center flex-shrink-0">
-                    <button onclick="openEditPlayerModal(${player.id})" class="bg-yellow-500 text-white text-xs font-semibold py-1 px-2 rounded-lg hover:bg-yellow-600">Modifier</button>
-                    <button onclick="deletePlayer(${player.id})" class="bg-red-500 text-white text-xs font-semibold py-1 px-2 rounded-lg hover:bg-red-600">X</button>
+                <div class="flex gap-3 self-end sm:self-center flex-shrink-0">
+                    <button onclick="openEditPlayerModal(${player.id})" class="bg-yellow-500 text-white text-sm font-semibold min-h-[44px] px-4 rounded-lg hover:bg-yellow-600">Modifier</button>
+                    <button onclick="deletePlayer(${player.id})" title="Supprimer le joueur" aria-label="Supprimer le joueur" class="bg-red-500 text-white text-sm font-semibold min-h-[44px] min-w-[44px] px-3 rounded-lg hover:bg-red-600">X</button>
                 </div>
             </div>
         `;

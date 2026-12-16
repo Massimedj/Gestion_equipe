@@ -26,6 +26,7 @@ function applyZoom() {
     if (zoomInBtn) zoomInBtn.disabled = zoomIndex === ZOOM_LEVELS.length - 1;
     if (zoomOutBtn) zoomOutBtn.disabled = zoomIndex === 0;
     try { localStorage.setItem(ZOOM_STORAGE_KEY, String(level)); } catch (e) { /* pas grave */ }
+    window.dispatchEvent(new Event('resize')); // la taille de la page change : les éléments collés au bandeau se replacent
 }
 
 function zoomIn() {

@@ -138,6 +138,8 @@ async function importFfvbMatches() {
 }
 // --- Fin du code déplacé ---
 
+export { parseFfvbHtml, parseFfvbCsv }; // Pour les tests automatiques (tests/)
+
 // --- Expose pour les boutons de la page (attributs onclick="..." etc.) ---
 window.openImportFfvbModal = openImportFfvbModal;
 window.fetchFfvbCalendar = fetchFfvbCalendar;

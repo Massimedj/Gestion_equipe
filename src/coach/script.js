@@ -10,7 +10,7 @@ import { renderTrainingList } from './pages/entrainements.js';
 import './pages/import-ffvb.js';
 import { renderAttendanceForSelectedMatch, renderMatchSelector } from './pages/rencontres.js';
 import { renderResults } from './pages/resultats.js';
-import { renderPlayerStats, renderTeamStats, resetStatsFilter } from './pages/statistiques.js';
+import { renderPlayerStats, renderTeamStats } from './pages/statistiques.js';
 import { renderLiveTrackingView } from './pages/suivi.js';
 import { renderSetSelector, selectSet } from './pages/terrain.js';
 import { initializeApp } from './shared/auth.js';
@@ -139,7 +139,6 @@ function showMainTab(tabName) {
     // Rafraîchit les données spécifiques à l'onglet qui vient d'être affiché
     if (tabName === 'stats') {
         // L'onglet Stats n'affiche plus que les stats joueurs       
-		resetStatsFilter(); // remet le filtre à « tout afficher » (fonction dans pages/statistiques.js)
 		renderPlayerStats(); 
     }
 	if (tabName === 'trainings') {

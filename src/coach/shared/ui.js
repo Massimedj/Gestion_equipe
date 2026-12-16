@@ -40,6 +40,21 @@ function closeModal(modalId) {
     const modal = document.getElementById(modalId);
     if(modal) modal.classList.add('hidden');
  }
+// Toucher à côté d'une fenêtre (sur le fond sombre) la ferme.
+// Exception : les fenêtres qui gèrent déjà ce geste elles-mêmes (attribut onclick : notation, présentation).
+// Il faut aussi que le geste ait COMMENCÉ sur le fond : une sélection de texte finie à côté ne ferme rien.
+let pressStartedOnBackdrop = false;
+document.addEventListener('pointerdown', (e) => {
+    pressStartedOnBackdrop = !!(e.target.classList && e.target.classList.contains('modal-backdrop'));
+}, true);
+document.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!pressStartedOnBackdrop || !target.classList || !target.classList.contains('modal-backdrop')) return;
+    pressStartedOnBackdrop = false;
+    if (target.hasAttribute('onclick')) return;
+    closeModal(target.id);
+});
+
 // Ouvre la modale d'information de l'onglet Suivi Match
 function openInfoLiveModal() { document.getElementById('infoLiveModal')?.classList.remove('hidden'); }
 

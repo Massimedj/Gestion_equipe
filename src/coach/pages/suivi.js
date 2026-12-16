@@ -5,11 +5,11 @@
 // ========================================================================
 
 import { getCurrentTeam } from './effectif.js';
-import { formatMatchTitle } from './rencontres.js';
+import { formatMatchTitle, renderMatchSelector, renderScoreTracker } from './rencontres.js';
 import { renderPlayerStats } from './statistiques.js';
-import { currentSet, renderSetSelector } from './terrain.js';
+import { currentSet, renderSetSelector, selectSet, undoSubstitution } from './terrain.js';
 import { saveData } from '../shared/auth.js';
-import { POSITIONS } from '../shared/etat.js';
+import { POSITIONS, SETS } from '../shared/etat.js';
 import { closeModal, escapeHtml } from '../shared/ui.js';
 import { showAlert } from '../shared/dialog.js';
 
@@ -187,20 +187,20 @@ async function rateCriterion(levelId) {
     await updateEval(parseInt(document.getElementById('matchSelector').value), playerId, `${criterionId}_${levelId}`, 1);
 }
 
-async function updateEval(matchId, playerId, key, change) {
+async function updateEval(matchId, playerId, key, change, setName = currentSet) {
     const currentTeam = getCurrentTeam(); if (!currentTeam) return;
     const match = currentTeam.matches.find(m => m.id === matchId); if (!match) return;
 
     if (!match.evals) match.evals = {};
-    if (!match.evals[currentSet]) match.evals[currentSet] = {};
-    if (!match.evals[currentSet][playerId]) match.evals[currentSet][playerId] = {};
+    if (!match.evals[setName]) match.evals[setName] = {};
+    if (!match.evals[setName][playerId]) match.evals[setName][playerId] = {};
 
-    const playerEvals = match.evals[currentSet][playerId];
+    const playerEvals = match.evals[setName][playerId];
     let count = playerEvals[key] || 0;
     if (change < 0 && count === 0) return;
     if (change < 0 && navigator.vibrate) navigator.vibrate(100);
     if (change > 0) {
-        appData.lastEvalAction = JSON.parse(JSON.stringify({ matchId, playerId, evalKey: key, set: currentSet }));
+        pushUndoAction({ type: 'eval', matchId, playerId, evalKey: key, set: setName });
     }
 
     playerEvals[key] = count + change;
@@ -208,20 +208,60 @@ async function updateEval(matchId, playerId, key, change) {
     renderLiveTrackingView();
 }
 
-// Annule la dernière note saisie
+// Actions annulables (notes et remplacements), la plus récente à la fin. Gardées le temps de la visite (perdues au rechargement).
+const undoStack = [];
+function pushUndoAction(action) { undoStack.push(action); }
+
+// Annule la dernière action (note ou remplacement) ; peut être répété. Affiche le set concerné s'il n'est pas à l'écran.
 async function undoLastAction() {
-    const action = appData.lastEvalAction ? JSON.parse(JSON.stringify(appData.lastEvalAction)) : null;
+    const action = undoStack.pop();
     if (!action) {
-        showAlert("Il n'y a pas de dernière action à annuler.");
+        showAlert("Il n'y a pas d'action à annuler.");
         return;
     }
-    if (action.set !== currentSet) {
-        showAlert(`La dernière action a été enregistrée sur le set ${action.set.replace('set','')}. Veuillez sélectionner ce set pour l'annuler.`);
+    if (action.matchId !== parseInt(document.getElementById('matchSelector').value)) {
+        undoStack.length = 0; // Les actions gardées concernent un autre match
+        showAlert("Les dernières actions concernent un autre match : elles ne peuvent pas être annulées ici.");
         return;
     }
-    appData.lastEvalAction = null;
+    if (action.set !== currentSet) await selectSet(action.set);
+    if (action.type === 'substitution') await undoSubstitution(action);
+    else await updateEval(action.matchId, action.playerId, action.evalKey, -1, action.set);
+}
+
+// Colle le sélecteur de sets juste sous le bandeau. On mesure la hauteur réellement affichée (getBoundingClientRect) :
+// offsetHeight ignore le zoom du bandeau (voir zoom.js) et laissait un vide quand le zoom n'est pas à 100 %.
+function positionLiveToolbar() {
+    const toolbar = document.getElementById('live-toolbar');
+    const banner = document.getElementById('app-banner');
+    if (toolbar && banner) toolbar.style.top = `${banner.getBoundingClientRect().height}px`;
+}
+window.addEventListener('resize', positionLiveToolbar); // aussi lancé par zoom.js quand on change le zoom
+
+// Score du set en cours, dans la barre du haut du Suivi (même donnée que l'onglet Matchs)
+function renderLiveScore(match) {
+    const index = SETS.indexOf(currentSet);
+    const set = (match.score && match.score.sets && match.score.sets[index]) || { myTeam: '', opponent: '' };
+    const isForfeit = match.forfeitStatus === 'win' || match.forfeitStatus === 'loss';
+    document.getElementById('live-score-set').textContent = `Set ${index + 1}`;
+    [['live-score-my', 'myTeam'], ['live-score-opp', 'opponent']].forEach(([id, key]) => {
+        const input = document.getElementById(id);
+        if (document.activeElement !== input) input.value = set[key] ?? '';
+        input.disabled = isForfeit;
+    });
+    document.getElementById('live-score-sets').textContent = `Sets ${match.score?.myTeam || 0}-${match.score?.opponent || 0}`;
+}
+
+async function updateLiveScore() {
+    const currentTeam = getCurrentTeam(); if (!currentTeam) return;
+    const match = currentTeam.matches.find(m => m.id === parseInt(document.getElementById('matchSelector').value)); if (!match) return;
+    if (!match.score) match.score = { myTeam: '', opponent: '', sets: [] };
+    if (!Array.isArray(match.score.sets)) match.score.sets = [];
+    match.score.sets[SETS.indexOf(currentSet)] = { myTeam: document.getElementById('live-score-my').value, opponent: document.getElementById('live-score-opp').value };
+    renderScoreTracker(match); // Complète les sets manquants, recalcule les sets gagnés et met à jour l'onglet Matchs
     await saveData();
-    await updateEval(action.matchId, action.playerId, action.evalKey, -1);
+    renderMatchSelector();
+    renderLiveScore(match);
 }
 
 // Résumé sous la saisie : total équipe par critère pour le set en cours
@@ -287,6 +327,8 @@ function renderLiveTrackingView() {
     liveMatchName.textContent = formatMatchTitle(match);
 
     renderSetSelector();
+    renderLiveScore(match);
+    positionLiveToolbar();
 
     courtLayout.innerHTML = '';
     const setPositions = (currentTeam.courtPositions && currentTeam.courtPositions[matchId] && currentTeam.courtPositions[matchId][currentSet]) || {};
@@ -403,9 +445,10 @@ async function saveCriteria() {
 // --- Fin du code déplacé ---
 
 // --- Utilisé par les autres modules ---
-export { EVAL_LEVELS, EVAL_LEGEND, getStatColumns, collectEvalCounts, renderLiveTrackingView };
+export { EVAL_LEVELS, EVAL_LEGEND, getStatColumns, collectEvalCounts, renderLiveTrackingView, pushUndoAction };
 
 // --- Expose pour les boutons de la page (attributs onclick="..." etc.) ---
+window.updateLiveScore = updateLiveScore;
 window.openRatingModal = openRatingModal;
 window.rateCriterion = rateCriterion;
 window.openCriteriaModal = openCriteriaModal;

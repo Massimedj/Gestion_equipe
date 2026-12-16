@@ -120,6 +120,7 @@ function renderPlayerStats() {
     const currentTeam = getCurrentTeam();
     const statsBody = document.getElementById('statsTableBody');
     if (!statsBody) return;
+    syncStatsFilter(currentTeam);
     statsBody.innerHTML = ''; 
     
     const criteriaColumns = getStatColumns(currentTeam);
@@ -356,9 +357,19 @@ function renderTeamStats() {
 // Filtres des statistiques : null = tout afficher
 let statsMatchIds = null; // ID des matchs à inclure
 let statsSetNames = null; // noms des sets à inclure ('set1'...'set5'), pour tous les matchs
-// Remet le filtre à « tout afficher » (appelée par showMainTab, qui est dans un autre fichier :
-// un module ne peut pas modifier directement les variables d'un autre module).
-function resetStatsFilter() { statsMatchIds = null; statsSetNames = null; }
+let statsFilterTeamId = null; // équipe pour laquelle les filtres ont été choisis (changer d'équipe les remet à « tout »)
+
+// Les filtres restent actifs quand on change d'onglet. On les remet à « tout afficher » si l'équipe a changé,
+// et on retire les matchs supprimés depuis (s'il n'en reste aucun, tout est affiché).
+function syncStatsFilter(team) {
+    const teamId = team ? team.id : null;
+    if (statsFilterTeamId !== teamId) { statsFilterTeamId = teamId; statsMatchIds = null; statsSetNames = null; }
+    if (Array.isArray(statsMatchIds)) {
+        const existing = new Set(((team && team.matches) || []).map(m => m.id));
+        statsMatchIds = statsMatchIds.filter(id => existing.has(id));
+        if (statsMatchIds.length === 0) statsMatchIds = null;
+    }
+}
 
 // Phrase qui rappelle les filtres actifs
 function updateStatsFilterSummary() {
@@ -470,7 +481,8 @@ function applyStatsSetFilter() {
 // --- Fin du code déplacé ---
 
 // --- Utilisé par les autres modules ---
-export { renderStats, renderPlayerStats, renderTeamStats, resetStatsFilter };
+export { renderStats, renderPlayerStats, renderTeamStats };
+export { weightedValue, formatCoeff }; // Pour les tests automatiques (tests/)
 
 // --- Expose pour les boutons de la page (attributs onclick="..." etc.) ---
 window.exportStatsToExcel = exportStatsToExcel;

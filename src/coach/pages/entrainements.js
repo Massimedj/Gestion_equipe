@@ -234,6 +234,23 @@ function renderTrainingAttendance(session) {
 }
 
 /**
+ * Lit les présences telles qu'elles sont cochées dans la fenêtre « Gérer la séance » (enregistrées ou non).
+ */
+function readTrainingAttendanceFromForm(currentTeam) {
+    const attendance = { present: [], absent: [], injured: [] };
+    currentTeam.players.forEach(player => {
+        const selectedRadio = document.querySelector(`input[name="attendance-${player.id}"]:checked`);
+        if (selectedRadio) {
+            const status = selectedRadio.value; // 'present', 'absent', or 'injured'
+            attendance[status].push(player.id);
+        } else {
+            attendance.present.push(player.id); // Par défaut si rien n'est coché
+        }
+    });
+    return attendance;
+}
+
+/**
  * Sauvegarde les modifications apportées à une séance (plan et présence).
  */
 async function saveTrainingChanges() {
@@ -250,17 +267,7 @@ async function saveTrainingChanges() {
     session.plan = document.getElementById('editTrainingPlan').value.trim();
 
     // Met à jour la présence
-    const newAttendance = { present: [], absent: [], injured: [] };
-    currentTeam.players.forEach(player => {
-        const selectedRadio = document.querySelector(`input[name="attendance-${player.id}"]:checked`);
-        if (selectedRadio) {
-            const status = selectedRadio.value; // 'present', 'absent', or 'injured'
-            newAttendance[status].push(player.id);
-        } else {
-            newAttendance.present.push(player.id); // Par défaut si rien n'est coché
-        }
-    });
-    session.attendance = newAttendance;
+    session.attendance = readTrainingAttendanceFromForm(currentTeam);
 
     await saveData();
     renderTrainingList(); // Rafraîchit la liste principale
@@ -287,8 +294,9 @@ async function deleteTrainingSession() {
 }
 
 /**
- * Duplique la séance d'entraînement en cours d'édition,
- * la sauvegarde et ouvre la modale d'édition pour cette nouvelle séance.
+ * Duplique la séance d'entraînement en cours d'édition (thème, plan et présences tels qu'affichés dans la fenêtre,
+ * même s'ils ne sont pas enregistrés), la sauvegarde et ouvre la modale d'édition pour cette nouvelle séance.
+ * La séance d'origine reste telle qu'elle était enregistrée.
  */
 async function duplicateTrainingSession() {
     const currentTeam = getCurrentTeam();
@@ -298,8 +306,11 @@ async function duplicateTrainingSession() {
     const sessionToDuplicate = currentTeam.trainings.find(s => s.id === sessionId);
     if (!sessionToDuplicate) return;
 
-    // Crée une copie profonde
+    // Crée une copie profonde, puis y met ce qui est affiché dans la fenêtre
     const newSession = JSON.parse(JSON.stringify(sessionToDuplicate));
+    newSession.theme = document.getElementById('editTrainingTheme').value.trim();
+    newSession.plan = document.getElementById('editTrainingPlan').value.trim();
+    newSession.attendance = readTrainingAttendanceFromForm(currentTeam);
 
     // Attribue un nouvel ID et des infos mises à jour
     newSession.id = Date.now();

@@ -6,7 +6,7 @@
 
 import { getCurrentTeam } from './effectif.js';
 import { renderAttendanceForSelectedMatch } from './rencontres.js';
-import { renderLiveTrackingView } from './suivi.js';
+import { pushUndoAction, renderLiveTrackingView } from './suivi.js';
 import { saveData } from '../shared/auth.js';
 import { SETS } from '../shared/etat.js';
 import { openPositionSelectModal } from '../shared/selection.js';
@@ -69,10 +69,7 @@ async function selectSet(setName) {
 
     // Le reste de la fonction est inchangé
     currentSet = setName;
-    if (window.appData) { // Ajout d'une vérification de sécurité
-        window.appData.lastEvalAction = null;
-    }
-    
+
     renderSetSelector(); // Met à jour l'apparence des boutons de set
     renderCourt(); // Met à jour l'affichage du terrain (maintenant avec les données copiées)
     renderSubstitutions(); // Met à jour l'affichage des remplacements
@@ -515,6 +512,7 @@ async function executeSubstitution(playerOutId, playerInId) {
         if (!match.substitutions) match.substitutions = {};
         if (!match.substitutions[currentSet]) match.substitutions[currentSet] = [];
         match.substitutions[currentSet].push({ out: playerOutId, in: playerInId });
+        pushUndoAction({ type: 'substitution', matchId, set: currentSet, out: playerOutId, in: playerInId }); // Bouton « Annuler » du Suivi
 
         // --- 2. LOGIQUE DE CASCADE (Propagation aux sets suivants) ---
         // Si les sets suivants étaient identiques à la compo d'avant le changement,
@@ -549,6 +547,45 @@ async function executeSubstitution(playerOutId, playerInId) {
     } else {
         showAlert("Erreur : Le joueur à remplacer n'a pas été trouvé sur le terrain ou comme libéro.");
     }
+}
+
+
+/**
+ * Annule un remplacement (bouton « Annuler » du Suivi) : le joueur sorti reprend la place du joueur entré,
+ * dans ce set et dans les sets suivants qui avaient suivi le changement ; le remplacement est retiré de la liste.
+ * @param {{matchId: number, set: string, out: number, in: number}} action
+ */
+async function undoSubstitution(action) {
+    const currentTeam = getCurrentTeam();
+    if (!currentTeam) return;
+    const match = currentTeam.matches.find(m => m.id === action.matchId);
+    const matchPositions = currentTeam.courtPositions && currentTeam.courtPositions[action.matchId];
+    const setPositions = matchPositions && matchPositions[action.set];
+    const position = setPositions && Object.keys(setPositions).find(pos => setPositions[pos] === action.in);
+    if (!match || !position || Object.values(setPositions).includes(action.out)) {
+        showAlert("Impossible d'annuler ce remplacement : la composition a changé depuis.");
+        return;
+    }
+
+    const compositionBeforeUndo = JSON.parse(JSON.stringify(setPositions));
+    setPositions[position] = action.out;
+
+    // Sets suivants identiques à la compo d'avant l'annulation : ils suivent le set actuel (même logique que le remplacement)
+    for (let i = SETS.indexOf(action.set) + 1; i < SETS.length; i++) {
+        if (!areCompositionsEqual(matchPositions[SETS[i]] || {}, compositionBeforeUndo)) break;
+        matchPositions[SETS[i]] = JSON.parse(JSON.stringify(setPositions));
+    }
+
+    const subs = (match.substitutions && match.substitutions[action.set]) || [];
+    const subIndex = subs.map(sub => sub.out === action.out && sub.in === action.in).lastIndexOf(true);
+    if (subIndex !== -1) subs.splice(subIndex, 1);
+
+    recalculatePlayedStatus(action.matchId);
+    await saveData();
+    renderCourt();
+    renderAttendanceForSelectedMatch();
+    renderSubstitutions();
+    renderLiveTrackingView();
 }
 
 
@@ -640,7 +677,8 @@ async function rotateCourt(direction) {
 // --- Fin du code déplacé ---
 
 // --- Utilisé par les autres modules ---
-export { currentSet, selectSet, renderSetSelector, renderCourt, updatePosition, renderSubstitutions, recalculatePlayedStatus };
+export { currentSet, selectSet, renderSetSelector, renderCourt, updatePosition, renderSubstitutions, recalculatePlayedStatus, undoSubstitution };
+export { areCompositionsEqual }; // Pour les tests automatiques (tests/)
 
 // --- Expose pour les boutons de la page (attributs onclick="..." etc.) ---
 window.updatePosition = updatePosition;

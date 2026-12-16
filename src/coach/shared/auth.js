@@ -7,6 +7,7 @@
 import { renderAllForCurrentTeam } from '../script.js';
 import { closeModal } from './ui.js';
 import { showAlert } from './dialog.js';
+import { afficherDemenagement } from './demenagement.js';
 
 // --- Début du code déplacé ---
 // ============================
@@ -71,13 +72,14 @@ async function saveData() {
     }
 
     // 2. Sauvegarde dans Firestore UNIQUEMENT si un utilisateur est connecté
+    // Sans "await" : hors réseau, Firestore garde l'écriture sur l'appareil et l'envoie au retour du réseau,
+    // mais sa promesse ne se termine qu'à ce moment-là. L'attendre bloquerait l'affichage (compteurs figés).
     if (currentUser) {
         try {
             // Sauvegarde les données de l'application (équipes, matchs, etc.)
             const userDocRef = window.doc(window.db, `users/${currentUser.uid}/appData`, 'data');
-            await window.setDoc(userDocRef, JSON.parse(JSON.stringify(appData)));
-            
-            
+            window.setDoc(userDocRef, JSON.parse(JSON.stringify(appData)))
+                .catch(error => console.error("Error saving data to Firestore:", error));
         } catch (error) {
             console.error("Error saving data to Firestore:", error);
         }
@@ -235,6 +237,7 @@ async function pushDataToFirestore() {
         console.log("Push successful.");
     } catch (error) {
         console.error("Error pushing data to Firestore:", error);
+        showAlert("Vos données n'ont pas pu être envoyées en ligne. Elles restent sur cet appareil.");
     }
 }
 
@@ -262,6 +265,7 @@ function setupRealtimeListener(user) {
     }
     const userDocRef = window.doc(window.db, `users/${user.uid}/appData`, 'data');
     console.log("Setting up Firestore real-time listener for user:", user.uid);
+    let vuEnLigne = false; // les données ont existé en ligne pendant cette écoute (écriture confirmée)
     firestoreListener = window.onSnapshot(userDocRef, (docSnap) => {
         
         // --- NOUVELLE SÉCURITÉ ---
@@ -282,6 +286,7 @@ function setupRealtimeListener(user) {
         // --- FIN NOUVELLE SÉCURITÉ ---
 
         if (docSnap.exists()) {
+            if (!docSnap.metadata?.hasPendingWrites) vuEnLigne = true;
             const firestoreData = docSnap.data();
             // Utilise la comparaison globale window.appData
             if (JSON.stringify(window.appData) !== JSON.stringify(firestoreData)) {
@@ -293,7 +298,8 @@ function setupRealtimeListener(user) {
             } else {
                  console.log("Realtime update received, but data is identical to current state. No UI update needed.");
             }
-        } else {
+        } else if (vuEnLigne) {
+             // Jamais vues en ligne (envoi refusé, hors réseau) : on ne touche pas aux données de l'appareil.
              console.warn("Firestore document deleted externally. Resetting local data.");
              // Assure de mettre à jour la variable globale
              window.appData = { teams: [], currentTeamId: null, lastFaultAction: null, lastPointAction: null };
@@ -370,6 +376,8 @@ function updateAuthUI(user, profileData = null, isAdmin = false) { // Nouvelle s
         greetingLabel.classList.remove('hidden'); // Ré-affiche "Connecté en tant que :" (sera caché si besoin à la prochaine connexion)
         adminButton.classList.add('hidden'); // Cache toujours le bouton si déconnecté
     }
+
+    afficherDemenagement(!!user);
 }
 
 let isLoginMode = true; // Pour basculer entre Connexion et Inscription dans la modale

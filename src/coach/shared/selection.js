@@ -77,6 +77,12 @@ function openMatchSelectModal() {
     modalList.innerHTML = '';
     modalClearBtn.classList.add('hidden'); // Pas de bouton "Vider"
 
+    // Prochain match (aujourd'hui ou après) : la liste s'ouvre sur lui. Le match choisi est surligné.
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const matches = (getCurrentTeam() && getCurrentTeam().matches) || [];
+    let nextMatchButton = null;
+
     Array.from(selector.options).forEach(option => {
         if (!option.value) { // Gère le placeholder
             const placeholder = document.createElement('p');
@@ -88,13 +94,19 @@ function openMatchSelectModal() {
         }
 
         const button = document.createElement('button');
-        button.className = 'w-full text-left p-3 bg-gray-100 rounded-lg hover:bg-blue-100 transition';
+        const isSelected = option.value === selector.value;
+        button.className = 'w-full text-left p-3 rounded-lg hover:bg-blue-100 transition ' + (isSelected ? 'bg-blue-50 ring-2 ring-blue-500 font-semibold' : 'bg-gray-100');
         button.textContent = option.textContent;
         button.onclick = () => selectMatchFromModal(option.value);
         modalList.appendChild(button);
+        const match = matches.find(m => String(m.id) === option.value);
+        if (!nextMatchButton && match && match.date >= today) nextMatchButton = button;
     });
-    
+
     document.getElementById('genericSelectModal').classList.remove('hidden');
+    // Sans match à venir : on montre la fin de la liste (les derniers matchs joués)
+    if (nextMatchButton) modalList.scrollTop += nextMatchButton.getBoundingClientRect().top - modalList.getBoundingClientRect().top;
+    else modalList.scrollTop = modalList.scrollHeight;
 }
 
 /** Ouvre la modale personnalisée pour sélectionner un joueur pour une position. */

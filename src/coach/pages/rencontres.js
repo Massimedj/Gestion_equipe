@@ -108,7 +108,7 @@ function renderMatchSelector() {
     selector.innerHTML = '<option value="">-- Sélectionnez un match --</option>';
     
     if(currentTeam && currentTeam.matches && currentTeam.matches.length > 0) { 
-        const sortedMatches = [...currentTeam.matches].sort((a, b) => new Date(b.date) - new Date(a.date)); 
+        const sortedMatches = [...currentTeam.matches].sort((a, b) => new Date(a.date) - new Date(b.date)); // Ordre chronologique (la fenêtre de choix s'ouvre sur le prochain match)
         sortedMatches.forEach(match => { 
             const option = document.createElement('option'); 
             option.value = match.id; 
@@ -154,9 +154,7 @@ function renderAttendanceForSelectedMatch() {
          if (selectedMatchContentDiv) selectedMatchContentDiv.classList.add('hidden');
          if(attendanceList) attendanceList.innerHTML = ''; // Clear list if no match selected
          // Reset toggle state if no match
-         if (attendanceToggleIcon && !attendanceToggleIcon.classList.contains('-rotate-180')) {
-            attendanceToggleIcon.classList.add('-rotate-180');
-         }
+         if (attendanceToggleIcon) attendanceToggleIcon.classList.remove('-rotate-180'); // liste fermée : flèche vers le bas
          if (attendanceList && !attendanceList.classList.contains('hidden')) {
              attendanceList.classList.add('hidden');
          }
@@ -169,9 +167,7 @@ function renderAttendanceForSelectedMatch() {
          selectedMatchContentDiv.classList.add('hidden');
          attendanceList.innerHTML = '';
           // Reset toggle state if match not found
-         if (attendanceToggleIcon && !attendanceToggleIcon.classList.contains('-rotate-180')) {
-            attendanceToggleIcon.classList.add('-rotate-180');
-         }
+         if (attendanceToggleIcon) attendanceToggleIcon.classList.remove('-rotate-180'); // liste fermée : flèche vers le bas
           if (attendanceList && !attendanceList.classList.contains('hidden')) {
              attendanceList.classList.add('hidden');
          }
@@ -541,7 +537,8 @@ function collapseAttendanceDrawer() {
 // --- Fin du code déplacé ---
 
 // --- Utilisé par les autres modules ---
-export { formatMatchTitle, renderMatchSelector, renderAttendanceForSelectedMatch };
+export { formatMatchTitle, renderMatchSelector, renderAttendanceForSelectedMatch, renderScoreTracker };
+export { updateFinalScore }; // Pour les tests automatiques (tests/)
 
 // --- Expose pour les boutons de la page (attributs onclick="..." etc.) ---
 window.createMatch = createMatch;

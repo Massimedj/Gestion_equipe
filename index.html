@@ -55,6 +55,23 @@
 </head>
 <body class="text-gray-800">
 
+    <!-- Changement d'adresse : affiché seulement à l'ancienne adresse (src/coach/shared/demenagement.js).
+         Hors du bandeau fixe : il disparaît au défilement. -->
+    <div id="demenagement" class="hidden bg-amber-50 border-b border-amber-300 text-amber-900 text-center text-sm px-3 py-3" role="status">
+        <p class="font-bold">Nouvelle adresse : coach.volley.yakaplay.fr</p>
+        <p id="demenagement-texte" class="mt-1 max-w-2xl mx-auto"></p>
+        <div class="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <button id="demenagement-compte" type="button" onclick="openAuthModal()" class="bg-blue-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-600 transition">Créer un compte ou me connecter</button>
+            <a id="demenagement-lien" href="https://coach.volley.yakaplay.fr/" class="border border-blue-500 text-blue-600 bg-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-50 transition">Aller à la nouvelle adresse</a>
+        </div>
+    </div>
+
+    <!-- Sur la nouvelle adresse, sans compte et appareil vide : les données sont restées à l'ancienne -->
+    <p id="ancienne-adresse" class="hidden bg-amber-50 border-b border-amber-300 text-amber-900 text-center text-sm px-3 py-2" role="status">
+        Vous utilisiez l'ancienne adresse sans compte ? Vos équipes y sont encore :
+        <a href="https://massimedj.github.io/Gestion_equipe/" class="font-semibold underline">ouvrez-la et créez un compte</a>.
+    </p>
+
     <!-- Bandeau fixe tout en haut : logo, titre + équipe choisie, connexion -->
     <div id="app-banner" class="sticky top-0 z-40 bg-white shadow-md">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-3">
@@ -148,14 +165,18 @@
                             Importer Excel
                         </button>
 						
-						<button onclick="downloadPlayerTemplate()" class="bg-gray-500 text-white font-semibold py-3 px-4 rounded-lg hover:bg-gray-600 transition shadow flex items-center justify-center gap-2" title="Télécharger un modèle Excel vide">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                            </svg>
-                            Modèle de fichier d'import
-                        </button>
+
                     </div>
                     
+                    <p class="mb-2 -mt-3">
+                        <button onclick="downloadPlayerTemplate()" title="Télécharger un modèle Excel vide" class="inline-flex items-center gap-1 py-2 text-sm text-blue-600 hover:underline">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                            </svg>
+                            Télécharger le modèle de fichier d'import
+                        </button>
+                    </p>
+
                     <input type="file" id="importPlayerFile" class="hidden" accept=".xlsx, .xls" onchange="handlePlayerImport(event)">
 
                         <div id="playerList" class="mt-6 space-y-2">
@@ -192,7 +213,7 @@
 									<span id="match-present-count-badge" class="text-sm font-normal bg-blue-100 text-blue-800 px-2 py-1 rounded-full">0</span>
 								</h3>
 
-								<svg id="attendance-toggle-icon" class="w-6 h-6 transition-transform transform -rotate-180" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+								<svg id="attendance-toggle-icon" class="w-6 h-6 transition-transform transform" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
 									<path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
 								</svg>
 							</div>		
@@ -307,14 +328,28 @@
                         <p id="live-match-hint" class="text-gray-600 my-4">Veuillez d'abord sélectionner un match dans l'onglet "Matchs".</p>
 
                         <div id="live-content" class="hidden">
-                            <div id="set-selector-live" class="flex justify-center gap-1 mb-4 rounded-lg bg-gray-200 p-1">
+                            <!-- Sélecteur de sets collé sous le bandeau pendant le défilement (position réglée par src/coach/pages/suivi.js) -->
+                            <div id="live-toolbar" class="live-toolbar sticky z-30 bg-white -mx-4 md:-mx-6 px-4 md:px-6 py-1 border-b">
+                                <div id="set-selector-live" class="flex justify-center gap-1 rounded-lg bg-gray-200 p-1">
+                                    </div>
+                            </div>
+                            <!-- Score du set et annulation : défilent avec la page -->
+                            <div class="mt-3">
+                                <div class="flex items-center gap-2">
+                                    <span id="live-score-set" class="text-sm font-semibold text-gray-700 whitespace-nowrap">Set 1</span>
+                                    <input type="number" id="live-score-my" min="0" inputmode="numeric" placeholder="Nous" oninput="updateLiveScore()" class="w-14 p-1 border border-gray-300 rounded-lg text-center font-bold disabled:bg-gray-200">
+                                    <span class="font-bold">-</span>
+                                    <input type="number" id="live-score-opp" min="0" inputmode="numeric" placeholder="Eux" oninput="updateLiveScore()" class="w-14 p-1 border border-gray-300 rounded-lg text-center font-bold disabled:bg-gray-200">
+                                    <span id="live-score-sets" class="text-xs text-gray-500 whitespace-nowrap"></span>
+                                    <button id="undo-last-fault" title="Annuler la dernière action (note ou remplacement)" aria-label="Annuler la dernière action" class="ml-auto flex items-center gap-1 bg-gray-500 text-white font-semibold py-1.5 px-3 rounded-lg hover:bg-gray-600 transition text-sm">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+                                        Annuler
+                                    </button>
                                 </div>
+                            </div>
 
                             <div id="live-court-layout" class="mt-4">
                                 </div>
-                            <div class="mt-4 text-center">
-                                <button id="undo-last-fault" class="bg-gray-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-gray-600 transition text-sm">Annuler la dernière action</button>
-                            </div>
 
                             <div id="set-faults-summary" class="mt-6 border-t pt-4">
                                 </div>
@@ -398,7 +433,7 @@
                                 </tbody>
                             </table>
                         </div>
-                        <p class="text-xs text-gray-500 mt-2">Moyenne et note de l'équipe = moyenne pondérée de toutes les notes : ++ = 100 %, + = 75 %, - = 25 %, -- = 0 %. Couleur de la moyenne : vert à partir de 70 %, jaune à partir de 50 %, orange à partir de 30 %, rouge en dessous.</p>
+                        <p class="text-xs text-gray-500 mt-2">Moyenne et note de l'équipe = moyenne pondérée de toutes les notes : ++ = 100 %, + = 75 %, - = 25 %, -- = 0 %. Couleur de la moyenne : vert à partir de 70 %, jaune à partir de 50 %, orange à partir de 30 %, rouge en dessous. « Sets Joués » ne compte que les sets dont le score a été saisi (onglet Suivi ou Matchs).</p>
                         <details class="mt-3">
                             <summary class="cursor-pointer text-sm font-semibold text-red-600">Barème explicatif</summary>
                             <div id="evalLegend" class="mt-2 text-sm text-gray-700 space-y-1"></div>
@@ -438,7 +473,7 @@
                         <p class="text-sm text-indigo-700">Cette application va révolutionner la gestion de vos tournois:</p>
                     </div>
                 </div>
-                <a href="https://easyplayapp.netlify.app" target="_blank" class="whitespace-nowrap bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-indigo-700 transition shadow text-sm">
+                <a href="https://yakaplay.fr" target="_blank" class="whitespace-nowrap bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-indigo-700 transition shadow text-sm">
                     Découvrir l'application
                 </a>
             </div>
@@ -744,7 +779,8 @@
             <ul class="space-y-4 list-disc list-inside text-gray-700">
                 <li><span class="font-semibold">Remplacer un joueur :</span> Cliquez sur le nom du joueur.</li>
                 <li><span class="font-semibold">Noter une action :</span> Touchez le critère d'un joueur, puis la note (++, +, -, --). La fenêtre se ferme toute seule.</li>
-                <li><span class="font-semibold">Corriger une erreur :</span> Bouton "Annuler la dernière action".</li>
+                <li><span class="font-semibold">Corriger une erreur :</span> Bouton "Annuler" (sous les sets) : il annule la dernière note ou le dernier remplacement, et peut être touché plusieurs fois de suite.</li>
+                <li><span class="font-semibold">Score :</span> Saisissez le score du set en cours sous les sets (il est aussi visible dans l'onglet "Matchs").</li>
                 <li><span class="font-semibold">Changer les critères suivis :</span> Bouton "Personnaliser" (en haut à droite) pour ajouter, renommer, réordonner ou supprimer les critères de l'équipe.</li>
             </ul>
             <div class="flex justify-end mt-8">
